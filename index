@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador Formal de Carta de Excusa</title>
+    <!-- Google Fonts para tipografía estándar y firma manuscrita -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- Librería html2pdf.js para exportar a PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Librerías Cropper.js para recortar imágenes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #1e3a8a;
+            --primary-hover: #1d4ed8;
+            --secondary-color: #475569;
+            --bg-color: #f1f5f9;
+            --card-bg: #ffffff;
+            --border-color: #cbd5e1;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --signature-color: #1e3a8a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 20px;
+            line-height: 1.5;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            color: var(--primary-color);
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 25px;
+            max-width: 1300px;
+            margin: 0 auto;
+            align-items: start;
+        }
+
+        /* Panel del Formulario */
+        .form-panel {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            border-top: 5px solid var(--primary-color);
+        }
+
+        .form-panel h2 {
+            font-size: 1.25rem;
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: var(--secondary-color);
+            margin-bottom: 6px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background-color: #fff;
+            transition: border-color 0.2s;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.1);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 5px;
+        }
+
+        .radio-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            cursor: pointer;
+        }
+
+        .btn-download {
+            width: 100%;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 14px;
+            font-size: 1rem;
+            font-weight: 500;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-download:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-download:active {
+            transform: scale(0.99);
+        }
+
+        /* Panel de Vista Previa (Estilo Hoja A4) */
+        .preview-panel {
+            background-color: #525659;
+            padding: 30px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            overflow-x: auto;
+        }
+
+        .a4-page {
+            width: 210mm;
+            min-height: 297mm;
+            background-color: white;
+            padding: 25mm 25mm 30mm 25mm;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            position: relative;
+            color: #1a1a1a;
+            font-size: 12pt;
+            line-height: 1.6;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .letter-header {
+            text-align: right;
+            margin-bottom: 70px; /* Dos espacios adicionales */
+        }
+
+        .letter-date {
+            font-size: 12pt;
+            color: #333333;
+        }
+
+        .letter-recipient {
+            margin-bottom: 30px;
+            line-height: 1.4;
+        }
+
+        .recipient-name {
+            font-weight: bold;
+            font-size: 12pt;
+            color: #000000;
+        }
+
+        .recipient-title, .recipient-inst {
+            color: #333333;
+        }
+
+        .recipient-present {
+            margin-top: 8px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .letter-greeting {
+            text-align: justify;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        .letter-body {
+            text-align: justify;
+            margin-bottom: 25px;
+        }
+
+        .letter-body p {
+            margin-bottom: 15px;
+            text-indent: 30px;
+        }
+
+        .letter-closing {
+            text-align: justify;
+            margin-bottom: 50px;
+        }
+
+        .letter-signature-block {
+            text-align: center;
+            width: 280px;
+            margin: 0 auto;
+            position: relative;
+            padding-top: 10px;
+        }
+
+        .handwritten-signature {
+            font-family: 'Great Vibes', cursive;
+            font-size: 38pt;
+            color: var(--signature-color);
+            line-height: 0.8;
+            margin-bottom: -28px; /* Firma más cerca de la línea */
+            position: relative;
+            z-index: 2;
+            transform: rotate(-3deg);
+            display: inline-block;
+            min-height: 50px;
+        }
+
+        .signature-line {
+            border-top: 1px solid #000000;
+            margin-top: 10px;
+            margin-bottom: 8px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .sender-name {
+            font-weight: bold;
+            font-size: 12pt;
+            color: #000000;
+            text-transform: uppercase;
+        }
+
+        .sender-id {
+            font-size: 12pt;
+            color: #444444;
+        }
+
+        [contenteditable="true"] {
+            outline: none;
+            transition: background-color 0.2s;
+        }
+
+        [contenteditable="true"]:hover {
+            background-color: rgba(30, 58, 138, 0.05);
+            border-radius: 4px;
+        }
+
+        [contenteditable="true"]:focus {
+            background-color: rgba(30, 58, 138, 0.1);
+            border-radius: 4px;
+        }
+
+        #contenedor-firma-imagen {
+            transition: background-color 0.2s;
+        }
+        
+        #contenedor-firma-imagen:hover {
+            border: 1px dashed #cbd5e1 !important;
+            background-color: rgba(30, 58, 138, 0.05);
+            border-radius: 4px;
+        }
+
+        #vista-firma-imagen {
+            cursor: grab;
+        }
+        #vista-firma-imagen:active {
+            cursor: grabbing;
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            .preview-panel {
+                padding: 15px;
+            }
+            .a4-page {
+                width: 100%;
+                min-height: auto;
+                aspect-ratio: 210 / 297;
+                padding: 15mm;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Generador de Carta de Excusa por Ausencia</h1>
+        <p>Complete los datos del formulario, edite la carta haciendo clic directamente en el texto si lo desea, y descárguela en formato PDF</p>
+    </header>
+
+    <div class="container">
+        <!-- PANEL DE CONTROL / FORMULARIO -->
+        <section class="form-panel">
+            <h2>Datos del Documento</h2>
+            <form id="excuse-form" onsubmit="return false;">
+                
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="lugar">Lugar de Emisión</label>
+                        <input type="text" id="lugar" class="form-control" value="Panamá" placeholder="Ej: Panamá">
+                    </div>
+                    <div class="form-group">
+                        <label for="fecha-emision">Fecha de Emisión</label>
+                        <input type="date" id="fecha-emision" class="form-control">
+                    </div>
+                </div>
+
+                <hr style="border: none; border-top: 1px solid var(--border-color); margin: 15px 0;">
+
+                <div class="form-group">
+                    <label for="destinatario-nombre">Nombre del Destinatario</label>
+                    <input type="text" id="destinatario-nombre" class="form-control" placeholder="Ej: Prof. Roberto Rodríguez" value="Prof. Roberto Rodríguez">
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="destinatario-cargo">Cargo / Puesto</label>
+                        <input type="text" id="destinatario-cargo" class="form-control" placeholder="Ej: Director Académico" value="Director Académico">
+                    </div>
+                    <div class="form-group">
+                        <label for="destinatario-inst">Institución / Empresa</label>
+                        <input type="text" id="destinatario-inst" class="form-control" placeholder="Ej: Centro Educativo General" value="Centro Educativo General">
+                    </div>
+                </div>
+
+                <hr style="border: none; border-top: 1px solid var(--border-color); margin: 15px 0;">
+
+                <div class="form-group">
+                    <label for="motivo-select">Motivo de la Ausencia</label>
+                    <select id="motivo-select" class="form-control">
+                        <option value="salud">Quebrantos de salud</option>
+                        <option value="familiar">Asuntos familiares de carácter urgente</option>
+                        <option value="personales">Asuntos personales</option>
+                        <option value="tramite">Trámites legales o gubernamentales indelegables</option>
+                        <option value="duelo">Duelo por fallecimiento de familiar cercano</option>
+                        <option value="fuerza_mayor">Inclemencias meteorológicas</option>
+                        <option value="otro">Otro motivo debidamente justificado</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="motivo-detalle">Detalle adicional (Opcional)</label>
+                    <input type="text" id="motivo-detalle" class="form-control" placeholder="Ej: reposo médico prescrito por especialista">
+                </div>
+
+                <div class="form-group">
+                    <label>Duración de la Ausencia</label>
+                    <div class="radio-group">
+                        <label class="radio-label">
+                            <input type="radio" name="tipo-fecha" value="unica" checked> Fecha única
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="tipo-fecha" value="rango"> Rango de fechas
+                        </label>
+                    </div>
+                </div>
+
+                <div id="contenedor-fecha-unica" class="form-group">
+                    <label for="fecha-ausencia">Fecha de Ausencia</label>
+                    <input type="date" id="fecha-ausencia" class="form-control">
+                </div>
+
+                <div id="contenedor-fecha-rango" class="grid-2" style="display: none;">
+                    <div class="form-group">
+                        <label for="fecha-desde">Desde</label>
+                        <input type="date" id="fecha-desde" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="fecha-hasta">Hasta</label>
+                        <input type="date" id="fecha-hasta" class="form-control">
+                    </div>
+                </div>
+
+                <hr style="border: none; border-top: 1px solid var(--border-color); margin: 15px 0;">
+
+                <div class="form-group">
+                    <label for="remitente-nombre">Tu Nombre Completo</label>
+                    <input type="text" id="remitente-nombre" class="form-control" placeholder="Ej: Carlos Alberto Morales" value="Carlos Alberto Morales">
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="remitente-cedula">Cédula o Identificación</label>
+                        <input type="text" id="remitente-cedula" class="form-control" placeholder="Ej: 8-765-4321" value="8-765-4321">
+                    </div>
+                    <div class="form-group">
+                        <label for="texto-firma">Texto de Firma Manuscrita</label>
+                        <input type="text" id="texto-firma" class="form-control" placeholder="Ej: Carlos M." value="Carlos Morales">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="imagen-firma">O subir imagen de firma (Opcional)</label>
+                    <input type="file" id="imagen-firma" class="form-control" accept="image/png, image/jpeg, image/jpg" style="padding: 7px;">
+                </div>
+
+                <button type="button" class="btn-download" onclick="generarPDF()">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    Descargar en PDF
+                </button>
+            </form>
+        </section>
+
+        <!-- PANEL DE VISTA PREVIA (DOCUMENTO A4) -->
+        <section class="preview-panel">
+            <div id="documento-pdf" class="a4-page">
+                <div>
+                    <!-- Encabezado de Fecha -->
+                    <div class="letter-header">
+                        <div class="letter-date" id="vista-fecha-emision" contenteditable="true">Panamá, 22 de julio de 2026</div>
+                    </div>
+
+                    <!-- Destinatario -->
+                    <div class="letter-recipient">
+                        <div class="recipient-name" id="vista-destinatario-nombre" contenteditable="true">PROF. ROBERTO RODRÍGUEZ</div>
+                        <div class="recipient-title" id="vista-destinatario-cargo" contenteditable="true">Director Académico</div>
+                        <div class="recipient-inst" id="vista-destinatario-inst" contenteditable="true">Centro Educativo General</div>
+                        <div class="recipient-present" contenteditable="true">E. S. D.</div>
+                    </div>
+
+                    <!-- Saludo -->
+                    <div class="letter-greeting" contenteditable="true">
+                        Respetado(a) señor(a),
+                    </div>
+
+                    <!-- Cuerpo del Documento -->
+                    <div class="letter-body" contenteditable="true">
+                        <p id="parrafo-principal">
+                            Por medio de la presente, me dirijo a usted con el debido respeto para presentar la justificación formal por mi inasistencia el día <strong>22 de julio de 2026</strong>.
+                        </p>
+                        <p id="parrafo-motivo">
+                            Dicha ausencia estuvo motivada por <strong>quebrantos de salud</strong>, condición imprevista que requirió de reposo y atención médica oportuna para garantizar mi adecuada recuperación.
+                        </p>
+                    </div>
+
+                    <!-- Despedida -->
+                    <div class="letter-closing" contenteditable="true">
+                        Agradeciendo de antemano su buena disposición, comprensión y apoyo ante esta situación, me despido reiterándole mis más cordiales saludos.
+                    </div>
+                </div>
+
+                <!-- Bloque de Firma -->
+                <div>
+                    <div style="text-align: center; margin-bottom: 5px;" contenteditable="true">Atentamente,</div>
+                    <div class="letter-signature-block">
+                        <div class="handwritten-signature" id="vista-firma">Carlos Morales</div>
+                        <div id="contenedor-firma-imagen" style="display: none; margin: -25px auto -5px; position: relative; z-index: 2; width: 150px; height: 80px; resize: both; overflow: hidden; border: 1px dashed transparent; padding: 2px; min-width: 50px; min-height: 30px;">
+                            <img id="vista-firma-imagen" src="" alt="Firma subida" style="width: 100%; height: 100%; object-fit: contain; display: block; position: relative;">
+                        </div>
+                        <div class="signature-line"></div>
+                        <div class="sender-name" id="vista-remitente-nombre" contenteditable="true">CARLOS ALBERTO MORALES</div>
+                        <div class="sender-id" id="vista-remitente-cedula" contenteditable="true">Cédula: 8-765-4321</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal para Recortar Firma -->
+    <div id="cropper-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center;">
+        <div style="background: white; padding: 25px; border-radius: 10px; width: 90%; max-width: 600px; display: flex; flex-direction: column; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+            <h3 style="color: var(--primary-color); margin-bottom: 15px; font-size: 1.25rem;">Recortar Firma</h3>
+            <div style="max-height: 50vh; overflow: hidden; margin-bottom: 20px; background: #f1f5f9; border: 1px solid var(--border-color); border-radius: 6px; display: flex; justify-content: center; align-items: center;">
+                <img id="image-to-crop" src="" style="max-width: 100%; display: block;">
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="btn-download" style="background-color: var(--secondary-color); width: auto; margin: 0; padding: 10px 20px; box-shadow: none;" onclick="cerrarCropper()">Cancelar</button>
+                <button type="button" class="btn-download" style="width: auto; margin: 0; padding: 10px 20px; box-shadow: none;" onclick="aplicarRecorte()">Aplicar Recorte</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Formateador de fechas en español
+        function formatearFecha(fechaStr) {
+            if (!fechaStr) return "";
+            const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+            const partes = fechaStr.split('-');
+            const anio = parseInt(partes[0], 10);
+            const mes = parseInt(partes[1], 10) - 1;
+            const dia = parseInt(partes[2], 10);
+            return `${dia} de ${meses[mes]} de ${anio}`;
+        }
+
+        // Obtener fecha actual estructurada para los inputs
+        function getFechaHoyInput() {
+            const hoy = new Date();
+            const yyyy = hoy.getFullYear();
+            const mm = String(hoy.getMonth() + 1).padStart(2, '0');
+            const dd = String(hoy.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        // Inicializar fechas por defecto al cargar y configurar el arrastre de la firma
+        document.addEventListener("DOMContentLoaded", () => {
+            const hoyStr = getFechaHoyInput();
+            document.getElementById("fecha-emision").value = hoyStr;
+            document.getElementById("fecha-ausencia").value = hoyStr;
+            document.getElementById("fecha-desde").value = hoyStr;
+            document.getElementById("fecha-hasta").value = hoyStr;
+            
+            actualizarVistaPrevia();
+            
+            // Vincular eventos para actualización en tiempo real
+            const inputs = document.querySelectorAll("input[type='text'], input[type='date'], select");
+            inputs.forEach(input => {
+                input.addEventListener("input", actualizarVistaPrevia);
+                input.addEventListener("change", actualizarVistaPrevia);
+            });
+
+            // Control de Radio Buttons para cambiar entre fecha única y rango
+            const radios = document.querySelectorAll("input[name='tipo-fecha']");
+            radios.forEach(radio => {
+                radio.addEventListener("change", (e) => {
+                    const esUnica = e.target.value === "unica";
+                    document.getElementById("contenedor-fecha-unica").style.display = esUnica ? "block" : "none";
+                    document.getElementById("contenedor-fecha-rango").style.display = esUnica ? "none" : "grid";
+                    actualizarVistaPrevia();
+                });
+            });
+
+            // Control para subir imagen de firma y abrir modal de recorte
+            document.getElementById("imagen-firma").addEventListener("change", function(event) {
+                const file = event.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const imageToCrop = document.getElementById('image-to-crop');
+                        imageToCrop.src = e.target.result;
+                        document.getElementById('cropper-modal').style.display = 'flex';
+                        
+                        // Inicializar Cropper.js
+                        if (window.cropperInstance) {
+                            window.cropperInstance.destroy();
+                        }
+                        window.cropperInstance = new Cropper(imageToCrop, {
+                            viewMode: 1,
+                            dragMode: 'move',
+                            autoCropArea: 1,
+                            restore: false,
+                            guides: true,
+                            center: true,
+                            highlight: false,
+                            cropBoxMovable: true,
+                            cropBoxResizable: true,
+                            toggleDragModeOnDblclick: false,
+                        });
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            // Habilitar arrastre libre (mover) de la imagen de la firma con el mouse
+            const imgFirma = document.getElementById('vista-firma-imagen');
+            let isDragging = false;
+            let startX, startY;
+            let posX = 0, posY = 0;
+
+            imgFirma.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                startX = e.clientX - posX;
+                startY = e.clientY - posY;
+                e.preventDefault();
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                posX = e.clientX - startX;
+                posY = e.clientY - startY;
+                imgFirma.style.transform = `translate(${posX}px, ${posY}px)`;
+            });
+
+            document.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+        });
+
+        // Funciones para manejar el modal de recorte
+        function cerrarCropper() {
+            document.getElementById('cropper-modal').style.display = 'none';
+            if (window.cropperInstance) {
+                window.cropperInstance.destroy();
+                window.cropperInstance = null;
+            }
+            document.getElementById("imagen-firma").value = ""; // Resetear el input
+        }
+
+        function aplicarRecorte() {
+            if (!window.cropperInstance) return;
+            
+            // Obtener el canvas recortado con calidad alta
+            const canvas = window.cropperInstance.getCroppedCanvas({
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high',
+            });
+            
+            const croppedDataUrl = canvas.toDataURL("image/png");
+            
+            // Aplicar la imagen recortada a la vista previa
+            const vistaFirmaTexto = document.getElementById("vista-firma");
+            const vistaFirmaImg = document.getElementById("vista-firma-imagen");
+            const contenedorFirmaImg = document.getElementById("contenedor-firma-imagen");
+
+            vistaFirmaImg.src = croppedDataUrl;
+            vistaFirmaImg.style.transform = "translate(0px, 0px)"; // Reset posición
+            contenedorFirmaImg.style.display = "inline-block";
+            vistaFirmaTexto.style.display = "none";
+
+            cerrarCropper();
+        }
+
+        // Función principal de actualización de la carta
+        function actualizarVistaPrevia() {
+            // 1. Lugar y Fecha de emisión
+            const lugar = document.getElementById("lugar").value || "Panamá";
+            const fechaEmision = document.getElementById("fecha-emision").value;
+            const fechaEmisionFmt = formatearFecha(fechaEmision) || "[Fecha de emisión]";
+            document.getElementById("vista-fecha-emision").textContent = `${lugar}, ${fechaEmisionFmt}`;
+
+            // 2. Datos del Destinatario
+            const destNombre = document.getElementById("destinatario-nombre").value || "[NOMBRE DEL DESTINATARIO]";
+            const destCargo = document.getElementById("destinatario-cargo").value || "[Cargo o Puesto]";
+            const destInst = document.getElementById("destinatario-inst").value || "[Institución / Empresa]";
+
+            document.getElementById("vista-destinatario-nombre").textContent = destNombre.toUpperCase();
+            document.getElementById("vista-destinatario-cargo").textContent = destCargo;
+            document.getElementById("vista-destinatario-inst").textContent = destInst;
+
+            // 3. Fechas de Ausencia
+            const tipoFecha = document.querySelector("input[name='tipo-fecha']:checked").value;
+            let textoFechaAusencia = "";
+
+            if (tipoFecha === "unica") {
+                const fechaAus = document.getElementById("fecha-ausencia").value;
+                textoFechaAusencia = `el día <strong>${formatearFecha(fechaAus) || "[Fecha]"}</strong>`;
+            } else {
+                const fechaDesde = document.getElementById("fecha-desde").value;
+                const fechaHasta = document.getElementById("fecha-hasta").value;
+                textoFechaAusencia = `durante el periodo comprendido entre el <strong>${formatearFecha(fechaDesde) || "[Fecha inicio]"}</strong> y el <strong>${formatearFecha(fechaHasta) || "[Fecha fin]"}</strong>`;
+            }
+
+            document.getElementById("parrafo-principal").innerHTML = 
+                `Por medio de la presente, me dirijo a usted con el debido respeto para presentar la justificación formal por mi inasistencia ${textoFechaAusencia}.`;
+
+            // 4. Motivo de Ausencia (Redacción dinámica inteligente)
+            const selectMotivo = document.getElementById("motivo-select");
+            const valorMotivo = selectMotivo.value;
+            const detalle = document.getElementById("motivo-detalle").value.trim();
+            const textoDetalle = detalle !== "" ? ` (${detalle})` : "";
+            
+            let redaccionMotivo = "";
+
+            switch (valorMotivo) {
+                case "salud":
+                    redaccionMotivo = `Dicha ausencia estuvo motivada por <strong>quebrantos de salud</strong>${textoDetalle}, condición imprevista que requirió de reposo y atención médica oportuna para garantizar mi adecuada recuperación.`;
+                    break;
+                case "familiar":
+                    redaccionMotivo = `Dicha ausencia se debió a <strong>asuntos familiares de carácter urgente</strong>${textoDetalle}, una situación imprevista e impostergable que demandó mi presencia y atención inmediata en el ámbito familiar.`;
+                    break;
+                case "personales":
+                    redaccionMotivo = `El motivo de esta inasistencia corresponde a <strong>asuntos personales</strong>${textoDetalle}, situaciones de carácter privado que requerían mi atención impostergable durante la jornada mencionada.`;
+                    break;
+                case "tramite":
+                    redaccionMotivo = `El motivo de esta inasistencia corresponde a la realización de <strong>trámites legales o gubernamentales indelegables</strong>${textoDetalle}, gestiones que por su naturaleza oficial y estricto horario de atención requerían de mi comparecencia personal.`;
+                    break;
+                case "duelo":
+                    redaccionMotivo = `La razón de mi ausencia obedece al <strong>duelo por fallecimiento de un familiar cercano</strong>${textoDetalle}, un momento de profundo dolor y recogimiento familiar que me impidió incorporarme a mis labores habituales.`;
+                    break;
+                case "fuerza_mayor":
+                    redaccionMotivo = `Mi inasistencia estuvo justificada por <strong>inclemencias meteorológicas</strong>${textoDetalle}, circunstancias externas y ajenas a mi voluntad que obstaculizaron de manera absoluta mi traslado seguro hacia las instalaciones.`;
+                    break;
+                case "otro":
+                default:
+                    const motivoEspecial = detalle !== "" ? detalle : "un motivo de fuerza mayor debidamente justificado";
+                    redaccionMotivo = `Dicha ausencia se debió a <strong>${motivoEspecial}</strong>, situación particular que me impidió cumplir con mi asistencia habitual en la fecha indicada y por la cual agradezco su comprensión.`;
+                    break;
+            }
+
+            document.getElementById("parrafo-motivo").innerHTML = redaccionMotivo;
+
+            // 5. Datos del Remitente y Firma
+            const remNombre = document.getElementById("remitente-nombre").value || "[TU NOMBRE]";
+            const remCedula = document.getElementById("remitente-cedula").value || "[Número de Cédula]";
+            const textoFirma = document.getElementById("texto-firma").value || remNombre;
+
+            document.getElementById("vista-remitente-nombre").textContent = remNombre.toUpperCase();
+            document.getElementById("vista-remitente-cedula").textContent = `Cédula: ${remCedula}`;
+            document.getElementById("vista-firma").textContent = textoFirma;
+        }
+
+        // Función para exportar a PDF utilizando html2pdf.js
+        function generarPDF() {
+            const elemento = document.getElementById("documento-pdf");
+            const nombreRemitente = document.getElementById("remitente-nombre").value.trim() || "Excusa";
+            const nombreArchivo = `Carta_Excusa_${nombreRemitente.replace(/\s+/g, '_')}.pdf`;
+
+            // Clonar el elemento para evitar problemas de renderizado con sombras o estilos de la web
+            const elementoClonado = elemento.cloneNode(true);
+            elementoClonado.style.boxShadow = "none";
+            elementoClonado.style.transform = "none";
+            elementoClonado.style.margin = "0";
+
+            // Eliminar la propiedad resize y los bordes temporales del clon para que no salgan en el PDF
+            const contFirmaClon = elementoClonado.querySelector("#contenedor-firma-imagen");
+            if (contFirmaClon) {
+                contFirmaClon.style.resize = "none";
+                contFirmaClon.style.border = "none";
+            }
+
+            // Envolver en un div temporal para asegurar las proporciones en html2pdf
+            const contenedorTemp = document.createElement('div');
+            contenedorTemp.appendChild(elementoClonado);
+            document.body.appendChild(contenedorTemp);
+            contenedorTemp.style.position = 'absolute';
+            contenedorTemp.style.top = '-9999px';
+
+            // Configuración del PDF (Formato A4 exacto y alta calidad de renderizado sin cortes ni scrolls)
+            const opciones = {
+                margin:       0,
+                filename:     nombreArchivo,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, letterRendering: true, scrollY: 0, scrollX: 0 },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            // Notificación visual rápida en el botón
+            const btn = document.querySelector(".btn-download");
+            const textoOriginal = btn.innerHTML;
+            btn.innerHTML = `<span>Generando PDF...</span>`;
+            btn.style.backgroundColor = "#475569";
+            btn.disabled = true;
+
+            // Generación y descarga del PDF
+            html2pdf().set(opciones).from(elementoClonado).save().then(() => {
+                btn.innerHTML = textoOriginal;
+                btn.style.backgroundColor = "";
+                btn.disabled = false;
+                document.body.removeChild(contenedorTemp); // Limpieza del DOM
+            });
+        }
+    </script>
+</body>
+</html>
